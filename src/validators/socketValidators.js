@@ -11,4 +11,15 @@ const joinDashboardSchema = z.object(
   { error: 'Payload must be an object with agentName' }
 );
 
-module.exports = { joinDashboardSchema };
+const ticketLockSchema = z.object(
+  {
+    ticketId: z
+      .string({ error: 'ticketId is required and must be a string' })
+      .regex(/^[0-9a-f]{24}$/i, 'ticketId must be a 24 character hex id')
+      // One ticket must be one Map key, whatever case the client sends.
+      .toLowerCase(),
+  },
+  { error: 'Payload must be an object with ticketId' }
+);
+
+module.exports = { joinDashboardSchema, ticketLockSchema };

@@ -46,3 +46,19 @@ Tool: AI coding assistant
 - `socket.io-client` added as a dev dependency for tests. `npm test` passes 23 checks.
 - On the real server: join and empty snapshot worked, another origin was refused, and a silent socket was dropped after 15.0s (`ping timeout`).
 - Not tried: a browser frontend or a deployed (WSS) setup.
+
+## 2026-12-23: In-memory lock store, lock_ticket and unlock_ticket
+
+**Prompt**
+
+> Create src/services/lockStore.js, backed by a Map of ticketId to { socketId, agentName, lockedAt }, with synchronous functions: lock(ticketId, socketId, agentName) returns { ok: true, lock } or { ok: false, code: "ALREADY_LOCKED", lockedBy } (locking a ticket you already hold is idempotent); unlock(ticketId, socketId) returns { ok: true }, or NOT_LOCKED, or NOT_HOLDER when someone else holds it; releaseAllBySocket(socketId) returns the array of ticket ids it removed; and getAll(). Add a comment explaining why a check-then-set is safe here: Node runs one handler at a time, so there must be NO await between the check and the set. Then add the lock_ticket and unlock_ticket events in src/sockets, validating { ticketId } with Zod (a 24-character hex ObjectId string), and rejecting both events from sockets that haven't called join_dashboard. lock_ticket: on success, io.emit("ticket_locked", { ticketId, lockedBy, lockedAt }) and ack { ok: true }. If already locked, ack { ok: false, code, lockedBy } and broadcast nothing. unlock_ticket: only the holder may unlock. On success, io.emit("ticket_unlocked", { ticketId, reason: "released" }). A non-holder gets { ok: false, code: "NOT_HOLDER" }. Take the agent name from socket.data, never from the payload. Update the lock_snapshot from Part 3 to return lockStore.getAll().
+
+**Outcome**
+
+- `src/services/lockStore.js` and `src/sockets/lockHandler.js`. The shared ack handling moved to `src/sockets/withAck.js`.
+- `getAll()` returns `{ ticketId, lockedBy, lockedAt }`, the same shape as `ticket_locked`, without socket ids.
+- Added codes `NOT_JOINED` and `INVALID_PAYLOAD`. Ticket ids are lowercased so one ticket is always one key.
+- The ack is sent before the broadcast.
+- `npm test` passes 33 checks, including five agents requesting one ticket at once (one winner).
+- On the real server two agents locked, were refused and unlocked ticket 105 as described.
+- Not done yet: `releaseAllBySocket` is not called on disconnect, so a disconnected holder's lock stays until restart.

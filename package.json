@@ -11,7 +11,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "test": "node --test scripts/foundation.test.js scripts/tickets.test.js scripts/sockets.test.js",
+    "test": "node --test scripts/foundation.test.js scripts/tickets.test.js scripts/sockets.test.js scripts/locks.test.js",
     "seed": "node scripts/seed.js"
   },
   "dependencies": {
