@@ -15,6 +15,7 @@ const envSchema = z.object({
   }),
   FRONTEND_URL: z
     .url({ protocol: /^https?$/, error: 'must be an http(s) URL' })
+    .refine((value) => !value.includes('*'), 'must not contain a wildcard')
     // Browsers send the Origin header without a path or trailing slash.
     .transform((value) => new URL(value).origin),
   PORT: z.coerce
@@ -23,6 +24,18 @@ const envSchema = z.object({
     .min(0, 'must be a port number')
     .max(65535, 'must be a port number')
     .optional(),
+}).superRefine(({ NODE_ENV, FRONTEND_URL }, ctx) => {
+  // This also runs when the value is not a URL, which is reported separately.
+  if (!URL.canParse(FRONTEND_URL)) return;
+  const { hostname } = new URL(FRONTEND_URL);
+  const isLocal = /^(localhost|.+\.localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1\])$/.test(hostname);
+  if (NODE_ENV === 'production' && isLocal) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['FRONTEND_URL'],
+      message: 'must not be localhost in production',
+    });
+  }
 });
 
 // An empty value counts as missing.

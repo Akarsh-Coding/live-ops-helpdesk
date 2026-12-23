@@ -30,3 +30,19 @@ Tool: AI coding assistant
 - `npm test` passes 14 checks without a database.
 - Against the real database: 30 tickets inserted, a second run without `--yes` changed nothing, `--yes` replaced them, the list came back 130 to 101, ticket 105 was fetched by id, bad ids returned 400, an unknown id 404, and a duplicate number was rejected.
 - A first version of the test used the deprecated `validateSync()`; it now uses `validate()`.
+
+## 2026-12-23: Socket.io server, CORS and join_dashboard
+
+**Prompt**
+
+> In server.js, attach Socket.io to the HTTP server with its own CORS config: in production allow only process.env.FRONTEND_URL (no trailing slash, no wildcard, no localhost), and in development also allow http://localhost:5173. Set pingInterval: 10000 and pingTimeout: 5000, with a comment explaining that this controls how fast a silently dropped connection is detected. In src/sockets/index.js, handle io.on("connection") and register handlers from separate files. Implement join_dashboard with a payload of { agentName }, validated with Zod (trimmed, 1-40 characters). Store the name on socket.data.agentName (the server must never trust an agent name sent in later events), join the socket to a dashboard room, call the ack with { ok: true }, and immediately send that socket a lock_snapshot event containing all current locks (an empty array for now), so late joiners see locks that already exist. Invalid payloads get { ok: false, message } in the ack and don't crash the server. Log connect and disconnect with the socket id via the logger, never console.log.
+
+**Outcome**
+
+- Options in `src/config/socket.js`, used by `server.js`. `join_dashboard` in `src/sockets/dashboardHandler.js`, its schema in `src/validators/socketValidators.js`, and an empty `src/services/lockStore.js` for the snapshot.
+- The `cors` option only covers HTTP long-polling, so an `allowRequest` origin check was added for WebSocket handshakes. Requests with no `Origin` header (non-browser clients) are allowed.
+- Startup now rejects a localhost or wildcard `FRONTEND_URL` in production.
+- Fixed during testing: the new production check ran on unparseable URLs too and crashed with a stack trace.
+- `socket.io-client` added as a dev dependency for tests. `npm test` passes 23 checks.
+- On the real server: join and empty snapshot worked, another origin was refused, and a silent socket was dropped after 15.0s (`ping timeout`).
+- Not tried: a browser frontend or a deployed (WSS) setup.

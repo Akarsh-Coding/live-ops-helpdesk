@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 Object.assign(process.env, {
   MONGO_URI: 'mongodb://127.0.0.1:27017/unused',
   NODE_ENV: 'production',
-  FRONTEND_URL: 'http://localhost:5173',
+  FRONTEND_URL: 'https://helpdesk.example.com',
 });
 
 const app = require('../src/app');

@@ -1,18 +1,15 @@
-const { Server } = require('socket.io');
+const logger = require('../utils/logger');
 const registerDashboardHandlers = require('./dashboardHandler');
 const registerLockHandlers = require('./lockHandler');
 const registerDisconnectHandler = require('./disconnectHandler');
 
-const attachSockets = (httpServer, { origin }) => {
-  const io = new Server(httpServer, { cors: { origin } });
-
+const registerSocketHandlers = (io) => {
   io.on('connection', (socket) => {
+    logger.info(`Socket connected: ${socket.id}`);
     registerDashboardHandlers(io, socket);
     registerLockHandlers(io, socket);
     registerDisconnectHandler(io, socket);
   });
-
-  return io;
 };
 
-module.exports = attachSockets;
+module.exports = registerSocketHandlers;

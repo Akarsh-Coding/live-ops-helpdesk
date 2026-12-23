@@ -10,7 +10,7 @@ const root = path.join(__dirname, '..');
 Object.assign(process.env, {
   MONGO_URI: 'mongodb://127.0.0.1:27017/unused',
   NODE_ENV: 'production',
-  FRONTEND_URL: 'http://localhost:5173/',
+  FRONTEND_URL: 'https://helpdesk.example.com/',
 });
 
 const express = require('express');
@@ -78,13 +78,21 @@ test('startup rejects an invalid value without printing it', () => {
   assert.doesNotMatch(run.stderr, /not-a-url/);
 });
 
+test('production rejects a localhost or wildcard frontend', () => {
+  for (const FRONTEND_URL of ['http://localhost:5173', 'http://127.0.0.1:3000', 'https://*.example.com']) {
+    const run = startServer({ FRONTEND_URL });
+    assert.equal(run.status, 1, FRONTEND_URL);
+    assert.match(run.stderr, /Invalid environment variables: FRONTEND_URL/);
+  }
+});
+
 test('GET /api/health answers and sends the CORS origin', async () => {
   const res = await fetch(`${appUrl}/api/health`);
   const body = await res.json();
   assert.equal(res.status, 200);
   assert.equal(body.success, true);
   assert.equal(body.data.status, 'ok');
-  assert.equal(res.headers.get('access-control-allow-origin'), 'http://localhost:5173');
+  assert.equal(res.headers.get('access-control-allow-origin'), 'https://helpdesk.example.com');
 });
 
 test('unknown route returns 404 in the error shape', async () => {
