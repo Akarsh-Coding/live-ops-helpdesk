@@ -62,3 +62,17 @@ Tool: AI coding assistant
 - `npm test` passes 33 checks, including five agents requesting one ticket at once (one winner).
 - On the real server two agents locked, were refused and unlocked ticket 105 as described.
 - Not done yet: `releaseAllBySocket` is not called on disconnect, so a disconnected holder's lock stays until restart.
+
+## 2026-12-23: Ghost disconnect handler
+
+**Prompt**
+
+> Inside the connection handler, add socket.on("disconnect", (reason) => { ... }). It calls lockStore.releaseAllBySocket(socket.id), and for every ticket released it runs io.emit("ticket_unlocked", { ticketId, reason: "agent_disconnected" }). It must never touch locks held by other sockets, which happens naturally because the release is keyed on socket.id. Handle the case where a socket held no locks (do nothing, emit nothing). Add comments explaining: a closed tab is detected almost immediately, while a dropped Wi-Fi connection takes up to pingInterval + pingTimeout (about 15 seconds with my settings); and a reconnecting agent gets a NEW socket.id, so their old locks are already gone and the client must call join_dashboard again. Log how many locks were released and why.
+
+**Outcome**
+
+- `src/sockets/disconnectHandler.js`, with the comments and one log line giving the reason and the number of locks released.
+- One comment differs from the prompt: old locks are not always gone by the time an agent reconnects. After a network change they can remain until the ping timeout.
+- `npm test` passes 36 checks, including a silent connection released by the ping timeout.
+- On the real server: a killed client process was released in under 10 ms, a silent connection after 15.01s, and another agent's lock was left in place each time.
+- Not tried: closing a real browser tab, or unplugging a real network.

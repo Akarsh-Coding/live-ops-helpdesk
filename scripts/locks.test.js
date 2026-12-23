@@ -189,3 +189,80 @@ test('a late joiner receives the existing locks', async () => {
   assert.equal(snapshot[0].ticketId, T1);
   assert.equal(snapshot[0].lockedBy, 'Agent A');
 });
+
+// Resolves with the next `count` ticket_unlocked events this socket receives.
+const unlocks = (socket, count) =>
+  new Promise((resolve) => {
+    const seen = [];
+    socket.on('ticket_unlocked', (data) => {
+      seen.push(data);
+      if (seen.length === count) resolve(seen);
+    });
+  });
+
+test('disconnect releases only that socket’s locks and tells everyone', async () => {
+  const a = await agent('Agent A');
+  const b = await agent('Agent B');
+  await a.emitWithAck('lock_ticket', { ticketId: T1 });
+  await a.emitWithAck('lock_ticket', { ticketId: T3 });
+  await b.emitWithAck('lock_ticket', { ticketId: T2 });
+
+  const released = unlocks(b, 2);
+  a.disconnect();
+  assert.deepEqual(await released, [
+    { ticketId: T1, reason: 'agent_disconnected' },
+    { ticketId: T3, reason: 'agent_disconnected' },
+  ]);
+  assert.deepEqual(lockStore.getAll().map((entry) => entry.ticketId), [T2]);
+  assert.deepEqual(await b.emitWithAck('lock_ticket', { ticketId: T1 }), { ok: true });
+});
+
+test('disconnecting with no locks emits nothing', async () => {
+  const a = await agent('Agent A');
+  const idle = await agent('Agent B');
+  const stranger = await agent();
+  await a.emitWithAck('lock_ticket', { ticketId: T1 });
+  await flush(a);
+  a.events = [];
+
+  const sockets = [idle, stranger].map((socket) => io.sockets.sockets.get(socket.id));
+  const gone = sockets.map((socket) => new Promise((resolve) => socket.on('disconnect', resolve)));
+  idle.disconnect();
+  stranger.disconnect();
+  await Promise.all(gone);
+  await flush(a);
+  assert.deepEqual(a.events, []);
+  assert.equal(lockStore.getAll().length, 1);
+});
+
+// A bare WebSocket agent that locks T1 and never answers the server's pings.
+const ghost = (port) =>
+  new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/socket.io/?EIO=4&transport=websocket`);
+    ws.onerror = reject;
+    ws.onmessage = ({ data }) => {
+      if (data.startsWith('0')) ws.send('40');
+      else if (data.startsWith('40')) {
+        ws.send('42["join_dashboard",{"agentName":"Ghost"}]');
+        ws.send(`420["lock_ticket",{"ticketId":"${T1}"}]`);
+      } else if (data.startsWith('430')) resolve(ws);
+    };
+  });
+
+test('a silently dropped connection is released by the ping timeout', async () => {
+  const quickServer = http.createServer();
+  const quickIo = new Server(quickServer, { pingInterval: 200, pingTimeout: 100 });
+  registerSocketHandlers(quickIo);
+  await new Promise((resolve) => quickServer.listen(0, resolve));
+
+  const reason = new Promise((resolve) =>
+    quickIo.on('connection', (socket) => socket.on('disconnect', resolve))
+  );
+  const ws = await ghost(quickServer.address().port);
+  assert.equal(lockStore.getAll().length, 1);
+  assert.equal(await reason, 'ping timeout');
+  assert.deepEqual(lockStore.getAll(), []);
+
+  ws.close();
+  await quickIo.close();
+});
