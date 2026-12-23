@@ -76,3 +76,16 @@ Tool: AI coding assistant
 - `npm test` passes 36 checks, including a silent connection released by the ping timeout.
 - On the real server: a killed client process was released in under 10 ms, a silent connection after 15.01s, and another agent's lock was left in place each time.
 - Not tried: closing a real browser tab, or unplugging a real network.
+
+## 2026-12-23: Automated concurrency test
+
+**Prompt**
+
+> Write scripts/socket-test.js using socket.io-client and Node's built-in node:test runner, with the server URL from an environment variable (default http://localhost:5000), and add an npm run test:socket script. Use ticket ids that are just valid-looking ObjectId strings. Cases: (1) agent A joins and locks a ticket, and agent B receives ticket_locked with the right lockedBy; (2) B tries to lock the same ticket, gets ALREADY_LOCKED, and A's lock is unchanged; (3) race: 20 clients join and call lock_ticket for the same ticket at the same moment with Promise.all, and exactly one succeeds; (4) B cannot unlock A's ticket (NOT_HOLDER); (5) A unlocks, B receives ticket_unlocked, and B can now lock it; (6) ghost disconnect: A locks, then A's socket is closed abruptly with socket.io.engine.close() (not a clean emit), and B receives ticket_unlocked with reason: "agent_disconnected" within 3 seconds; (7) a late joiner receives a lock_snapshot containing the existing lock; (8) a socket that never joined is rejected, and a malformed payload gets ok: false without crashing the server. Print a clear pass or fail per test, and close every client at the end so the process exits.
+
+**Outcome**
+
+- `scripts/socket-test.js`, run with `npm run test:socket` against a running server. The variable is `SOCKET_URL`. Each case uses fresh random ids and its own clients.
+- All 8 cases passed against the local server on port 5000, three runs in a row.
+- Against deliberately broken servers it failed as it should: 6 cases when anyone could take a lock, and case 6 when ghost locks were not released. With no server it failed with a "cannot connect" message and exited.
+- Not tried: a deployed server.
