@@ -14,4 +14,4 @@ Tool: AI coding assistant
 - `MONGO_URI`, `NODE_ENV` and `FRONTEND_URL` are required. `PORT` is optional and defaults to 5000.
 - Stack traces are never sent to the client in any environment. Startup failures print even in production.
 - `npm test` passes 8 checks: missing and invalid variables, health, CORS origin, 404, bad JSON, `CastError`, generic 500 and Zod errors.
-- `server.js` was started with the database connection stubbed: health and the Socket.io handshake answered. Not yet run against a real database.
+- `server.js` was started with the database connection stubbed: health and the Socket.io handshake answered. A later run against the real database reported `database: connected` from `/api/health`.
