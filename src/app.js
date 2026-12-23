@@ -4,6 +4,7 @@ const express = require('express');
 const cors = require('cors');
 const morgan = require('morgan');
 const healthRoutes = require('./routes/healthRoutes');
+const ticketRoutes = require('./routes/ticketRoutes');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -13,6 +14,7 @@ if (!env.isProduction) app.use(morgan('dev'));
 app.use(express.json());
 
 app.use('/api/health', healthRoutes);
+app.use('/api/tickets', ticketRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

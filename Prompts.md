@@ -15,3 +15,18 @@ Tool: AI coding assistant
 - Stack traces are never sent to the client in any environment. Startup failures print even in production.
 - `npm test` passes 8 checks: missing and invalid variables, health, CORS origin, 404, bad JSON, `CastError`, generic 500 and Zod errors.
 - `server.js` was started with the database connection stubbed: health and the Socket.io handshake answered. A later run against the real database reported `database: connected` from `/api/health`.
+
+## 2026-12-23: Ticket model, seed and read endpoints
+
+**Prompt**
+
+> Add a Ticket Mongoose model: ticketNumber (unique number), title, customerName, description, status (open / in_progress / resolved), priority (low / medium / high) and resolution (string, default empty), with timestamps. Do NOT add any lock fields, because locks live only in server memory. Write scripts/seed.js that inserts about 30 realistic freight-support tickets numbered from 101 (so #105 exists), requires a --yes flag before deleting existing tickets, and prints the database host (never the credentials). Add GET /api/tickets (sorted newest first, .lean()) and GET /api/tickets/:id with isValidObjectId returning 400 and a missing ticket returning 404. No other endpoints yet.
+
+**Outcome**
+
+- `src/models/Ticket.js` with a unique index on `ticketNumber` and an index for the newest-first sort. No lock fields.
+- `scripts/seed.js` with 30 tickets (101 to 130) in `scripts/ticketData.js`. `customerName` holds anonymous account labels, not real names. Creation times are spread three hours apart so newest-first has a defined order.
+- `GET /api/tickets` and `GET /api/tickets/:id`, using a `validateId` middleware.
+- `npm test` passes 14 checks without a database.
+- Against the real database: 30 tickets inserted, a second run without `--yes` changed nothing, `--yes` replaced them, the list came back 130 to 101, ticket 105 was fetched by id, bad ids returned 400, an unknown id 404, and a duplicate number was rejected.
+- A first version of the test used the deprecated `validateSync()`; it now uses `validate()`.
