@@ -106,3 +106,25 @@ Tool: AI coding assistant
 - `npm test` passes 44 checks.
 - On the real server, using temporary tickets that were deleted afterwards: ten creates at once gave 131 to 140; saving returned 409, then 423, then 200 for the holder; the lock stayed; both broadcasts arrived. `npm run test:socket` still passed 8 of 8.
 - Known limit: the lock is checked just before the write. If it is lost while the write is in progress, that write still lands.
+
+## 2026-12-24: Lean demo client
+
+**Prompt**
+
+> Build a bare-bones React/Vite client (live-ops-helpdesk-client) whose only purpose is to demo my server. Read VITE_API_URL from the environment, never hardcoded localhost. Create the Socket.io client in a way that avoids duplicate connections under React 18 StrictMode (useEffect cleanup that calls socket.disconnect()). On load, ask for an agent name and store it in sessionStorage (not localStorage, so two windows in one browser can use different names), then emit join_dashboard. Fetch tickets from GET /api/tickets, and listen for lock_snapshot, ticket_locked, ticket_unlocked, ticket_created and ticket_updated, with no setInterval polling anywhere. For each ticket row: if it is locked by someone else, show a gray row, a 🔒 icon, the text "Locked by [Agent Name]", and a disabled Edit button. Clicking Edit emits lock_ticket with an ack, and opens a simple edit panel only if ok is true, otherwise showing the rejection. Save sends PATCH with socketId, then emits unlock_ticket. Close emits unlock_ticket. On disconnect and connect_error, show a red banner "Connection Lost: Reconnecting..." and disable Edit buttons. On connect, re-emit join_dashboard and refetch the ticket list. Show a small "Connected as [name]" indicator. Plain CSS only, no component libraries. Never use native alert().
+
+**Outcome**
+
+- Client in `live-ops-helpdesk-client`, its own repository.
+- While one edit panel is open, the other Edit buttons are disabled. If the connection drops, the panel keeps the typed text but Save is disabled.
+- Checked in two browser tabs: one socket per tab under StrictMode, a new ticket appeared in both, the other tab showed the gray locked row, a save updated both, closing a tab released its lock, and stopping the server showed the banner until it rejoined. A temporary ticket used for this was deleted.
+
+## 2026-12-24: README
+
+**Prompt**
+
+> write a readme for all the work till now and donot menstion for next steps
+
+**Outcome**
+
+- `README.md` here covers the server and the demo client. The client has its own short README. Neither has a next-steps section.
