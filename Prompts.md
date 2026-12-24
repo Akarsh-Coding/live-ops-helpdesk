@@ -89,3 +89,20 @@ Tool: AI coding assistant
 - All 8 cases passed against the local server on port 5000, three runs in a row.
 - Against deliberately broken servers it failed as it should: 6 cases when anyone could take a lock, and case 6 when ghost locks were not released. With no server it failed with a "cannot connect" message and exited.
 - Not tried: a deployed server.
+
+## 2026-12-24: Save, create and server-side lock check
+
+**Prompt**
+
+> Add PATCH /api/tickets/:id (fields resolution and status, validated with strict Zod, with lastUpdated handled by timestamps) and POST /api/tickets (creates a ticket with the next ticketNumber). The PATCH request must include the caller's socketId in the body. Before updating, ask the lock store who holds the ticket. If it's locked by a different socket, return 423 Locked with { success: false, message: "Ticket is locked by [agentName]" }. If nobody, or someone else, holds it for the caller, return 409 with "Acquire the lock before editing". Only the holder's socket may save. Give controllers access to io through app.set("io", io) or dependency injection. After a successful PATCH, io.emit("ticket_updated", ticket), and after a successful POST, io.emit("ticket_created", ticket). Do not unlock on the server when saving, because the client emits unlock_ticket itself, as the spec says. Keep controllers thin.
+
+**Outcome**
+
+- `requireTicketLock` middleware, `ticketService` and `ticketValidators`; `io` is passed with `app.set`.
+- The prompt's 423 and 409 rules overlap. Implemented as: held by another socket is 423, not held at all is 409.
+- "lastUpdated" is the model's `updatedAt`.
+- Creates are queued so simultaneous requests get different numbers, with a retry on a duplicate.
+- Added length limits: title 150, customerName 100, description and resolution 2000.
+- `npm test` passes 44 checks.
+- On the real server, using temporary tickets that were deleted afterwards: ten creates at once gave 131 to 140; saving returned 409, then 423, then 200 for the holder; the lock stayed; both broadcasts arrived. `npm run test:socket` still passed 8 of 8.
+- Known limit: the lock is checked just before the write. If it is lost while the write is in progress, that write still lands.

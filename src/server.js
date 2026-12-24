@@ -22,6 +22,7 @@ const start = async () => {
   const server = http.createServer(app);
   const io = new Server(server, socketOptions(env));
   registerSocketHandlers(io);
+  app.set('io', io); // for the controllers that broadcast changes
 
   server.on('error', fail);
   server.listen(env.port, () => {

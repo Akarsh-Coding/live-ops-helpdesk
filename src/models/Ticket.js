@@ -27,3 +27,5 @@ const ticketSchema = new mongoose.Schema(
 ticketSchema.index({ createdAt: -1, ticketNumber: -1 });
 
 module.exports = mongoose.model('Ticket', ticketSchema);
+module.exports.STATUSES = STATUSES;
+module.exports.PRIORITIES = PRIORITIES;

@@ -30,6 +30,9 @@ const unlock = (ticketId, socketId) => {
   return { ok: true };
 };
 
+// The current lock on a ticket, or undefined.
+const get = (ticketId) => locks.get(ticketId);
+
 const releaseAllBySocket = (socketId) => {
   const released = [];
   for (const [ticketId, entry] of locks) {
@@ -49,4 +52,4 @@ const getAll = () =>
     lockedAt,
   }));
 
-module.exports = { lock, unlock, releaseAllBySocket, getAll };
+module.exports = { lock, unlock, get, releaseAllBySocket, getAll };
